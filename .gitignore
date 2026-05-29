@@ -1,0 +1,42 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Environment / secrets
+.env
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Generated artifacts (re-created by demo_run.py)
+outputs/
+generated_charts/
+*.html
+lib/          # pyvis local JS/CSS assets (only if cdn_resources='local')
+
+# Model caches
+.hf_cache/
+.cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Distribution
+build/
+dist/
+*.egg-info/

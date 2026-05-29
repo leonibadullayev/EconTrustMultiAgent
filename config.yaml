@@ -1,0 +1,112 @@
+# =============================================================================
+# EconTrustMultiAgent — central configuration
+# -----------------------------------------------------------------------------
+# Every tunable parameter of the system lives here. Environment variables of the
+# form ${VAR} or ${VAR:-default} are substituted at load time (see
+# config_loader.py), which lets docker-compose inject service URLs while keeping
+# sensible local defaults for a bare `python demo_run.py` run.
+# =============================================================================
+
+project:
+  name: EconTrustMultiAgent
+  version: "0.1.0"
+  seed: 42
+
+# ----------------------------------------------------------------------------
+# What to forecast. `target` must be one of the columns produced by the
+# synthetic generator: gdp_growth | inflation | unemployment.
+# ----------------------------------------------------------------------------
+forecast:
+  target: gdp_growth
+  horizon: 1            # quarters ahead
+  history_quarters: 80  # length of the synthetic macro history
+
+# ----------------------------------------------------------------------------
+# Agents. Each block is passed verbatim to the corresponding agent as `config`.
+# `enabled: false` removes the agent from the orchestration entirely.
+# ----------------------------------------------------------------------------
+agents:
+  retrieval:
+    enabled: true
+    top_k: 4
+    model: sentence-transformers/all-MiniLM-L6-v2
+  multimodal:
+    enabled: true
+    fusion: cross_attention      # cross_attention | late_fusion
+    embed_dim: 128
+    num_heads: 4
+    text_model: distilbert-base-uncased
+    clip_model: openai/clip-vit-base-patch32
+  forecasting:
+    enabled: true
+    lags: 2
+    use_llm_residual: true
+    llm_model: microsoft/phi-2
+  sentiment:
+    enabled: true
+    model: ProsusAI/finbert
+    delta_scale: 0.5             # sentiment in [-1, 1] -> delta = scale * sentiment
+  audit:
+    enabled: true
+
+# ----------------------------------------------------------------------------
+# Multimodal fusion module (built by fusion/factory.py).
+# ----------------------------------------------------------------------------
+fusion:
+  type: cross_attention          # cross_attention | late_fusion
+  embed_dim: 128
+  num_heads: 4
+  dropout: 0.1
+
+# ----------------------------------------------------------------------------
+# Trust-weighted voting (coordination/trust_voting.py).
+# ----------------------------------------------------------------------------
+trust:
+  initial: 0.5
+  learning_rate: 0.25
+  decay: 0.05                    # lr_t = learning_rate / (1 + decay * step)
+  reward_scale: 1.0              # reward = exp(-error / reward_scale)
+  min_trust: 0.01
+  max_trust: 0.99
+
+# ----------------------------------------------------------------------------
+# Privacy. Both features are OFF by default so the demo runs instantly on CPU.
+# Turn them on to exercise Flower (federated) and Opacus (DP-SGD).
+# ----------------------------------------------------------------------------
+privacy:
+  federated:
+    enabled: false
+    num_clients: 5
+    rounds: 3
+    strategy: fedavg             # fedavg | fedprox
+    proximal_mu: 0.1             # FedProx proximal term
+    local_epochs: 1
+  differential_privacy:
+    enabled: false
+    epsilon: 3.0
+    delta: 1.0e-5
+    max_grad_norm: 1.0
+    noise_multiplier: 1.0
+
+# ----------------------------------------------------------------------------
+# Persistence. Defaults to a local SQLite file; docker-compose overrides with
+# PostgreSQL via the DATABASE_URL environment variable.
+# ----------------------------------------------------------------------------
+database:
+  url: ${DATABASE_URL:-sqlite:///./econtrust_audit.db}
+
+# ----------------------------------------------------------------------------
+# Async task queue. Defaults assume a local Redis; docker-compose injects the
+# in-network service names.
+# ----------------------------------------------------------------------------
+celery:
+  broker_url: ${CELERY_BROKER_URL:-redis://localhost:6379/0}
+  result_backend: ${CELERY_RESULT_BACKEND:-redis://localhost:6379/1}
+
+api:
+  host: 0.0.0.0
+  port: 8000
+
+paths:
+  generated_charts: generated_charts
+  outputs: outputs
